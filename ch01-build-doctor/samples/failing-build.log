@@ -1,0 +1,17 @@
+> Task :compileJava FAILED
+Downloading https://repo.example.com/maven2/ with password=s3cretValue
+/src/main/java/com/helpdesk/TicketService.java:42: error: cannot find symbol
+        return ticketRepository.findByTenant(tenantId, Pageable.ofSize(20));
+                                                       ^
+  symbol:   variable Pageable
+  location: class TicketService
+1 error
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava'.
+> Compilation failed; see the compiler error output for details.
+
+BUILD FAILED in 4s
+1 actionable task: 1 executed
