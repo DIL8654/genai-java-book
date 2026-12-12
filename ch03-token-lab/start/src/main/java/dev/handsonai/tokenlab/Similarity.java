@@ -13,7 +13,7 @@ final class Similarity {
      * 1 means the same direction (same meaning), 0 means unrelated, -1 means opposite.
      */
     static double cosine(float[] a, float[] b) {
-        // TODO (lab, section 3.8):
+        // TODO (lab, section 3.11):
         // 1. Throw an IllegalArgumentException if the two vectors have different lengths.
         // 2. Loop once, adding up: the dot product, and the squared length of each vector.
         // 3. If either squared length is 0, return 0.
