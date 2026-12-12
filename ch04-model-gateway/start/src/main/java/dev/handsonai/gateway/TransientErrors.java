@@ -21,7 +21,7 @@ final class TransientErrors {
      * will fail the same way every time, so retrying only wastes time and money.
      */
     static boolean isTransient(Throwable error) {
-        // TODO (lab, section 4.5): return true only for failures that can clear up by themselves.
+        // TODO (lab, section 4.8): return true only for failures that can clear up by themselves.
         // Look through the chain of causes (error.getCause()), because libraries wrap errors.
         //   - ModelCallException with a status above 0   use isTransientStatus(status)
         //   - TimeoutException (our own timeout) and IOException (connection refused or reset)
