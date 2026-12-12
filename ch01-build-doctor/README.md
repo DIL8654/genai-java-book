@@ -2,7 +2,7 @@
 
 **Goal:** build a small command-line tool that reads a failing build log and explains the cause and a likely fix, using a model that runs on your laptop.
 
-**Time:** about 45 minutes. **Book section:** chapter 1, sections 1.4 to 1.6.
+**Time:** about 45 minutes. **Book section:** chapter 1, sections 1.8 to 1.11.
 
 ## What the code does
 
@@ -22,28 +22,13 @@ failing build log ─► LogTrimmer ─► SecretMasker ─► Prompts ─► Ch
 | `Diagnoser.java` | Ties it together: trim, mask, send the messages and stream the reply. |
 | `tests/` | Checks trimming, masking and the model call, using `FakeChatModel` instead of a real model. Free, fast, same result every time. |
 
-## Set up your machine
+## Before you start
 
-You need three tools: JDK 25, Ollama (runs the AI model on your laptop) and one model.
+- JDK 25: `java -version` shows `25`
+- Ollama: `ollama --version` works
+- The model, once: `ollama pull gemma3:4b` (about 3 GB)
 
-| Tool | macOS | Linux | Windows |
-| --- | --- | --- | --- |
-| JDK 25 | `brew install --cask temurin@25` | download from https://adoptium.net | download from https://adoptium.net |
-| Ollama | `brew install ollama` | `curl -fsSL https://ollama.com/install.sh \| sh` | installer from https://ollama.com/download |
-| Model (3 GB, once) | `ollama pull gemma3:4b` | same | same |
-
-Check each one:
-
-```bash
-java -version   # `java -version` shows `25`
-ollama --version             # prints a version
-ollama list                  # shows gemma3:4b
-```
-
-If Ollama is not running, start the Ollama app, or run `ollama serve` in a second terminal.
-No account, API key or credit card is needed for this chapter.
-
-Chapter 2 sets up the full workbench with one script. For this chapter, these three are enough.
+You do not need Gradle installed: each folder has the Gradle wrapper (`./gradlew`). Chapter 2 sets up the full workbench with one script.
 
 ## Steps
 
@@ -64,7 +49,7 @@ Chapter 2 sets up the full workbench with one script. For this chapter, these th
 
    Expected: all tests pass.
 
-3. **Build it yourself.** Open `start/src/main/java/dev/handsonai/builddoctor/Diagnoser.java`. Steps 2 and 3 are a `TODO`. Write them using section 1.6 of the book, then check your work:
+3. **Build it yourself.** Open `start/src/main/java/dev/handsonai/builddoctor/Diagnoser.java`. Steps 2 and 3 are a `TODO`. Write them using section 1.10 of the book, then check your work:
 
    ```bash
    cd ../start

@@ -27,7 +27,7 @@ public final class Diagnoser {
         String log = SecretMasker.hide(LogTrimmer.keepLast(rawLog, maxLines));
 
         // TODO (lab step 3): send the instructions and the log, and stream the answer.
-        // See chapter 1, section 1.6, or ../final for the finished code.
+        // See chapter 1, section 1.10, or ../final for the finished code.
         return Flux.error(new UnsupportedOperationException("TODO: lab step 3, log has " + log.length() + " chars"));
     }
 }
