@@ -188,6 +188,7 @@ docker compose up -d postgres
 | `model "nomic-embed-text" not found` | Run `ollama pull nomic-embed-text`. |
 | Search returns nothing | You have not run `index <tenant>` for that tenant, or the tenant name is spelled differently. |
 | Scores look strange or all similar | Check that the same model made the documents and the question. After changing the model, run `init` and `index` again. |
+| `404: 404` from `NotFoundException` when it embeds or chats | The model address must end in `/v1`: `http://localhost:11434/v1`. Check `env | grep ENDPOINT` for an old value. Also check that the models are pulled: `ollama list`. |
 | `Connection refused` on `localhost:11434` | Ollama is not running. Start the Ollama app, or run `ollama serve`. |
 | `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
 | `../samples` not found | Run from the `final` folder, or set `SEARCH_SAMPLES` to the full path of `samples`. |
@@ -206,7 +207,7 @@ docker compose up -d postgres
 | `SEARCH_TOP_K` | `3` | How many pieces a search returns. |
 | `SEARCH_SAMPLES` | the `samples` folder | Where the articles are read from. |
 | `SEARCH_DB_URL` | `jdbc:postgresql://localhost:5432/helpdesk` | The database. User and password: `SEARCH_DB_USER`, `SEARCH_DB_PASSWORD` (the local-only defaults from the workbench `.env`). |
-| `SEARCH_ENDPOINT` | `http://localhost:11434` | The model server. |
+| `SEARCH_ENDPOINT` | `http://localhost:11434/v1` | The model server. It must end in `/v1`. |
 
 ## Draft status
 

@@ -79,7 +79,7 @@ You do not need Gradle installed: each folder has the Gradle wrapper (`./gradlew
 Any OpenAI-compatible endpoint works. Set three environment variables, for example for OpenAI:
 
 ```bash
-export BUILD_DOCTOR_ENDPOINT=https://api.openai.com
+export BUILD_DOCTOR_ENDPOINT=https://api.openai.com/v1
 export BUILD_DOCTOR_MODEL=<a current model name>
 export BUILD_DOCTOR_API_KEY=<your key>
 ```

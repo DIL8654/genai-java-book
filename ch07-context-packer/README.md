@@ -181,7 +181,7 @@ ollama list           # shows gemma3:4b
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `CONTEXT_ENDPOINT` | `http://localhost:11434` (Java), `http://localhost:11434/v1` (.NET) | The model server. |
+| `CONTEXT_ENDPOINT` | `http://localhost:11434/v1` | The model server. |
 | `CONTEXT_MODEL` | `gemma3:4b` | The model for `chat` and for the summaries. |
 | `CONTEXT_API_KEY` | `ollama` | Not used by Ollama. Set it for a cloud model, from your own secret store. |
 | `CONTEXT_BUDGET` | `1200` | Most tokens in one prompt in `chat`. |

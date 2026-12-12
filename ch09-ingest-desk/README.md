@@ -212,6 +212,7 @@ docker compose up -d postgres
 | All scores are `1.000`, or results make no sense, or `init` said `size 5` | The toy embedder is on. Run `env | grep SEARCH_`, then `unset SEARCH_EMBEDDER`, then `init` and `ingest` again. Use a new conversation id for `ask`. |
 | `expected 768 dimensions, not 5` (or the reverse) | The table was made for a different embedding size. Run `init` again with the same `SEARCH_EMBEDDER` you will use for `ingest`. |
 | `model "nomic-embed-text" not found` | Run `ollama pull nomic-embed-text`. |
+| `404: 404` from `NotFoundException` when it embeds or chats | The model address must end in `/v1`: `http://localhost:11434/v1`. Check `env | grep ENDPOINT` for an old value. Also check that the models are pulled: `ollama list`. |
 | `Connection refused` on `localhost:11434` | Ollama is not running. Start the Ollama app, or run `ollama serve`. |
 | `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
 | `../samples` not found | Run from the `final` folder, or set `SEARCH_SAMPLES` to the full path of `samples`. |
@@ -231,7 +232,7 @@ docker compose up -d postgres
 | `SEARCH_TOP_K` | `3` | How many pieces a search returns. |
 | `SEARCH_SAMPLES` | `../samples` | Where the inbox folders are read from. |
 | `SEARCH_DB_URL` | `jdbc:postgresql://localhost:5432/helpdesk` | The database. User and password: `SEARCH_DB_USER`, `SEARCH_DB_PASSWORD`. |
-| `SEARCH_ENDPOINT` | `http://localhost:11434` | The model server. |
+| `SEARCH_ENDPOINT` | `http://localhost:11434/v1` | The model server. It must end in `/v1`. |
 
 ## Draft status
 

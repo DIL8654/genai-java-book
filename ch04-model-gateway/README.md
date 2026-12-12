@@ -70,7 +70,7 @@ Cloud calls cost money and send your text to another company. Everything in this
    ./gradlew bootRun --args="ask Why is my invoice wrong?"
    ```
 
-   Expected: the line `[gemma3:4b at http://localhost:11434]`, then an answer that appears a few words at a time.
+   Expected: the line `[gemma3:4b at http://localhost:11434/v1]`, then an answer that appears a few words at a time.
 
 2. **Watch the retries.** Make the first two calls fail on purpose:
 
