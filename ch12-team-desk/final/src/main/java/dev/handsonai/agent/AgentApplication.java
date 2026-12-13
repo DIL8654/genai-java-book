@@ -1,0 +1,314 @@
+package dev.handsonai.agent;
+
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Usage (from the final folder; the database commands need `docker compose up -d postgres` from chapter 2):
+ *   ./gradlew bootRun --args="chunks ../samples/inbox/export-limits.md"      show how one file is cut (no database, no model)
+ *   ./gradlew bootRun --args="init"                                          create the tables
+ *   ./gradlew bootRun --args="ingest acme"                                   bring the index in line with the inbox folders
+ *   ./gradlew bootRun --args="search acme How do I reset a password?"        the closest pieces for this tenant only
+ *   ./gradlew bootRun --args="search acme product=onprem How do I reset a password?"   only pieces for that product
+ *   ./gradlew bootRun --args="plan acme chat-1 How long do you keep tickets?"  what would be sent, and why (no chat model is called)
+ *   ./gradlew bootRun --args="ask acme chat-1 How long do you keep tickets?"   the full flow: a cited answer, or "not found"
+ *   ./gradlew bootRun --args="check"                                           run the questions in samples/questions.txt
+ *   ./gradlew bootRun --args="agent acme What does error SSO-102 mean?"        the agent: it chooses tools, you approve changes
+ *   ./gradlew bootRun --args="resume run-123 yes"                              answer a run that is waiting for your approval
+ *   ./gradlew bootRun --args="team acme What is the status of T-1001 and what does its error mean?"   router, plan, specialists, writer
+ */
+@SpringBootApplication
+public class AgentApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(AgentApplication.class, args);
+    }
+
+    @Bean
+    CommandLineRunner run(ChatClient.Builder chatBuilder, EmbeddingModel embeddingModel, ObjectProvider<JdbcTemplate> jdbcProvider,
+                          @Value("${search.embedder}") String embedderKind,
+                          @Value("${spring.ai.openai.embedding.options.model}") String embedModel,
+                          @Value("${search.dimensions}") int dimensions,
+                          @Value("${search.document-prefix}") String documentPrefix,
+                          @Value("${search.query-prefix}") String queryPrefix,
+                          @Value("${search.samples}") String samples,
+                          @Value("${search.chunk-chars}") int chunkChars,
+                          @Value("${search.overlap-chars}") int overlapChars,
+                          @Value("${search.top-k}") int topK,
+                          @Value("${answer.candidates}") int candidates,
+                          @Value("${answer.min-score}") double minScore,
+                          @Value("${answer.window}") double window,
+                          @Value("${answer.max-pieces}") int maxPieces,
+                          @Value("${answer.budget-tokens}") int budgetTokens,
+                          @Value("${answer.history-turns}") int historyTurns,
+                          @Value("${agent.max-steps}") int maxSteps,
+                          @Value("${agent.max-repeats}") int maxRepeats,
+                          @Value("${agent.max-observation-chars}") int maxObservationChars,
+                          @Value("${agent.approve}") String approveMode,
+                          @Value("${agent.runs-dir}") String runsDir,
+                          @Value("${team.max-plan-steps}") int maxPlanSteps) {
+        Settings settings = new Settings(candidates, minScore, window, maxPieces, budgetTokens, historyTurns);
+        AgentSettings agentSettings = new AgentSettings(maxSteps, maxRepeats, maxObservationChars);
+        return args -> {
+            Path dir = Path.of(samples);
+            if (args.length == 2 && args[0].equals("chunks")) {
+                showChunks(Path.of(args[1]), chunkChars, overlapChars);
+                return;
+            }
+            Embedder embedder = embedderKind.equals("toy")
+                    ? new ToyEmbedder()
+                    : new SpringAiEmbedder(embeddingModel, documentPrefix, queryPrefix, dimensions);
+            JdbcTemplate jdbc = jdbcProvider.getObject();
+            PgVectorStore store = new PgVectorStore(jdbc);
+
+            if (args.length == 1 && args[0].equals("init")) {
+                store.createSchema(embedder.dimension());
+                System.out.println("Tables created for vectors of size " + embedder.dimension() + ".");
+            } else if (args.length == 2 && args[0].equals("ingest")) {
+                String recipe = embedderKind + ":" + embedModel + ";chars=" + chunkChars + ";overlap=" + overlapChars;
+                List<Doc> docs = new java.util.ArrayList<>();
+                for (Path file : Loaders.files(dir, args[1])) {
+                    docs.add(Loaders.load(file));
+                }
+                printReport(args[1], Ingest.run(args[1], docs, recipe, chunkChars, overlapChars, embedder, store), store);
+            } else if (args.length >= 3 && args[0].equals("search")) {
+                String[] rest = Arrays.copyOfRange(args, 2, args.length);
+                String product = null;
+                if (rest[0].startsWith("product=")) {
+                    product = rest[0].substring("product=".length());
+                    rest = Arrays.copyOfRange(rest, 1, rest.length);
+                }
+                printHits(store.search(args[1], embedder.embedQuery(String.join(" ", rest)), topK, product));
+            } else if (args.length >= 4 && (args[0].equals("ask") || args[0].equals("plan"))) {
+                String question = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
+                AnswerFlow flow = flow(embedder, store, new PgConversationStore(jdbc), chatBuilder, dir, settings);
+                if (args[0].equals("plan")) {
+                    printPlan(question, flow.prepare(args[1], args[2], question));
+                } else {
+                    printAnswer(flow.ask(args[1], args[2], question));
+                }
+            } else if (args.length == 1 && args[0].equals("check")) {
+                runChecks(dir, embedder, store, new PgConversationStore(jdbc), chatBuilder, settings);
+            } else if (args.length >= 3 && args[0].equals("agent")) {
+                String question = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+                AnswerFlow flow = flow(embedder, store, new PgConversationStore(jdbc), chatBuilder, dir, settings);
+                AgentLoop loop = agentLoop(flow, chatBuilder, dir, agentSettings, approver(approveMode), Path.of(runsDir));
+                String runId = "run-" + System.currentTimeMillis();
+                System.out.println("Run " + runId + " for " + args[1] + " (approval mode: " + approveMode + ")");
+                printRun(loop.run(args[1], runId, question), runId);
+            } else if (args.length >= 3 && args[0].equals("team")) {
+                String question = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+                AnswerFlow flow = flow(embedder, store, new PgConversationStore(jdbc), chatBuilder, dir, settings);
+                Team team = team(flow, chatBuilder, dir, agentSettings, new TeamSettings(maxPlanSteps), approver(approveMode), Path.of(runsDir));
+                String runId = "run-" + System.currentTimeMillis();
+                System.out.println("Run " + runId + " for " + args[1] + " (approval mode: " + approveMode + ")");
+                printTeam(team.answer(args[1], runId, question), runId);
+            } else if (args.length == 3 && args[0].equals("resume")) {
+                AnswerFlow flow = flow(embedder, store, new PgConversationStore(jdbc), chatBuilder, dir, settings);
+                AgentLoop loop = agentLoop(flow, chatBuilder, dir, agentSettings, approver(approveMode), Path.of(runsDir));
+                Boolean answer = args[2].equals("yes") ? Boolean.TRUE : args[2].equals("no") ? Boolean.FALSE : null;
+                printRun(loop.resume(args[1], answer), args[1]);
+            } else {
+                System.err.println("Usage: chunks <file> | init | ingest <tenant> | search <tenant> [product=NAME] <question> | plan <tenant> <conversation> <question> | ask <tenant> <conversation> <question> | check | agent <tenant> <question> | team <tenant> <question> | resume <runId> yes|no");
+            }
+        };
+    }
+
+    /** Load one file and print its pieces. Needs no database and no model. */
+    private static void showChunks(Path file, int chunkChars, int overlapChars) throws Exception {
+        Doc doc = Loaders.load(file);
+        List<Chunk> chunks = Chunker.split(doc.source(), doc.sections(), chunkChars, overlapChars);
+        System.out.println(doc.source() + ": " + doc.sections().size() + " sections, " + chunks.size() + " pieces (up to "
+                + chunkChars + " characters, overlap " + overlapChars + ")");
+        for (Chunk c : chunks) {
+            String flat = c.text().replaceAll("\\s+", " ");
+            System.out.printf("  #%d  [%s]  %s  (%d chars)%n      %s%s%n", c.index(), c.product(), c.title(), c.text().length(),
+                    flat.length() > 70 ? flat.substring(0, 70) : flat, flat.length() > 70 ? "..." : "");
+        }
+    }
+
+    private static void printReport(String tenant, Ingest.Report r, VectorStore store) {
+        System.out.println("Ingest for " + tenant + ":");
+        System.out.println("  added     " + r.added().size() + "  " + r.added());
+        System.out.println("  updated   " + r.updated().size() + "  " + r.updated());
+        System.out.println("  unchanged " + r.unchanged().size());
+        System.out.println("  removed   " + r.removed().size() + "  " + r.removed());
+        System.out.println("  " + store.count(tenant) + " pieces in the database for " + tenant + ".");
+    }
+
+    private static AnswerFlow flow(Embedder embedder, VectorStore store, ConversationStore history, ChatClient.Builder chatBuilder,
+                                   Path dir, Settings settings) throws Exception {
+        return new AnswerFlow(embedder, store, history, new SpringAiChat(chatBuilder.build()), Loaders.system(dir), settings);
+    }
+
+    private static AgentLoop agentLoop(AnswerFlow flow, ChatClient.Builder chatBuilder, Path dir, AgentSettings settings,
+                                       Approver approver, Path runsDir) throws Exception {
+        TicketBook book = TicketBook.load(dir.resolve("tickets.json"));
+        ToolBox tools = new ToolBox(List.of(Tools.askKb(flow), Tools.lookupTicket(book), Tools.createTicket(book)));
+        String system = java.nio.file.Files.readString(dir.resolve("agent-system.txt"));
+        return new AgentLoop(new SpringAiChat(chatBuilder.build()), tools, approver, new Checkpoints.OnDisk(runsDir), settings, system);
+    }
+
+    /** Two specialists with their own tools: kb can only read the knowledge base, tickets can look up and open tickets. */
+    private static Team team(AnswerFlow flow, ChatClient.Builder chatBuilder, Path dir, AgentSettings agentSettings,
+                             TeamSettings teamSettings, Approver approver, Path runsDir) throws Exception {
+        TicketBook book = TicketBook.load(dir.resolve("tickets.json"));
+        Specialist kb = new Specialist("kb", "Answers questions about how the product works, from the knowledge base.",
+                new ToolBox(List.of(Tools.askKb(flow))));
+        Specialist tickets = new Specialist("tickets", "Looks up the customer's tickets and opens new ones.",
+                new ToolBox(List.of(Tools.lookupTicket(book), Tools.createTicket(book))));
+        Prompts prompts = new Prompts(read(dir, "router.txt"), read(dir, "planner.txt"), read(dir, "writer.txt"), read(dir, "specialist-system.txt"));
+        return new Team(new SpringAiChat(chatBuilder.build()), List.of(kb, tickets), approver, new Checkpoints.OnDisk(runsDir),
+                agentSettings, teamSettings, prompts);
+    }
+
+    private static String read(Path dir, String name) throws Exception {
+        return java.nio.file.Files.readString(dir.resolve(name));
+    }
+
+    private static void printTeam(TeamResult r, String runId) {
+        System.out.println("Route: " + r.route());
+        if (r.plan() != null) {
+            int i = 1;
+            for (Plan.Step s : r.plan().steps()) {
+                System.out.println("  plan " + i++ + "  " + s.specialist() + ": " + s.task());
+            }
+        }
+        for (TeamResult.Outcome o : r.outcomes()) {
+            System.out.println("-- " + o.specialist() + "  (run " + o.runId() + ", " + o.result().status() + ")");
+            printSteps(o.result());
+        }
+        System.out.println();
+        System.out.println(r.text());
+        System.out.println("  [" + r.status() + "]  run id: " + runId);
+    }
+
+    /** ask = a question on the console, yes = approve everything, no = deny everything, wait = save and stop. */
+    private static Approver approver(String mode) {
+        return switch (mode) {
+            case "yes" -> Approver.ALWAYS;
+            case "no" -> Approver.NEVER;
+            case "wait" -> Approver.LATER;
+            default -> (tool, toolArgs) -> {
+                System.out.print("  Approve " + tool + " " + toolArgs + "?  [y]es / [n]o / [l]ater: ");
+                String line = new java.util.Scanner(System.in).nextLine().strip().toLowerCase();
+                return line.startsWith("y") ? Approver.Decision.APPROVE : line.startsWith("l") ? Approver.Decision.WAIT : Approver.Decision.DENY;
+            };
+        };
+    }
+
+    private static void printRun(AgentResult r, String runId) {
+        printSteps(r);
+        System.out.println();
+        System.out.println(r.text());
+        System.out.println("  [" + r.status() + "]  run id: " + runId);
+        if (r.status() == AgentResult.Status.WAITING) {
+            System.out.println("  To continue:  resume " + runId + " yes   (or no)");
+        }
+    }
+
+    private static void printSteps(AgentResult r) {
+        for (StepRecord st : r.steps()) {
+            String what = switch (st.kind()) {
+                case "tool" -> "tool     " + st.tool() + " " + st.args();
+                case "denied" -> "denied   " + st.tool() + " " + st.args();
+                case "pending" -> "waiting  " + st.tool() + " " + st.args();
+                case "unknown" -> "unknown  " + st.tool();
+                case "invalid" -> "invalid  (the reply was not a valid action)";
+                default -> "final";
+            };
+            System.out.printf("  step %d  %s%n", st.n(), what);
+            if (!st.observation().isBlank() && !st.kind().equals("final")) {
+                System.out.println("          -> " + st.observation().replace("\n", "\n             "));
+            }
+        }
+    }
+
+    /** Shows what the flow decided before any model call: the gate, the budget, and the last message of the prompt. */
+    private static void printPlan(String question, AnswerFlow.Prepared p) {
+        System.out.println("Question: " + question);
+        if (!p.searchText().equals(question)) {
+            System.out.println("Search text: " + p.searchText() + "   (a short follow-up, so the earlier question is added)");
+        }
+        System.out.println("Candidates and the gate:");
+        int label = 1;
+        for (Decision d : p.decisions()) {
+            Chunk c = d.hit().chunk();
+            String mark = d.kept() ? "S" + label++ : "--";
+            System.out.printf("  %-3s %-7s %s#%d  [%s]  %s  (score %.3f)%s%n", mark, d.kept() ? "kept" : "dropped", c.source(), c.index(),
+                    c.product(), c.title(), d.hit().score(), d.kept() ? "" : "  <- " + d.reason());
+        }
+        if (p.packed() == null) {
+            System.out.println("Nothing passed the gate, so 'ask' would answer \"" + AnswerFlow.NOT_FOUND_TEXT + "\" and not call the model.");
+            return;
+        }
+        System.out.println();
+        System.out.print(PlanReport.render(p.packed()));
+        System.out.println();
+        System.out.println("The last message that would be sent:");
+        System.out.println(p.packed().messages().getLast().text().indent(4).stripTrailing());
+    }
+
+    private static void printAnswer(AnswerFlow.Answer a) {
+        System.out.println(a.text());
+        System.out.println("  [" + a.status() + "]");
+        if (!a.cited().isEmpty()) {
+            System.out.println("  Sources cited:");
+            for (AnswerFlow.Source s : a.cited()) {
+                Chunk c = s.hit().chunk();
+                System.out.printf("    %s  %s#%d  [%s]  %s  (score %.3f)%n", s.label(), c.source(), c.index(), c.product(), c.title(), s.hit().score());
+            }
+        }
+        if (a.status() == AnswerFlow.Status.UNCITED) {
+            System.out.println("  Warning: no valid source is cited. Do not show this to a customer as it is.");
+        }
+        if (!a.notes().isEmpty()) {
+            System.out.println("  Notes:");
+            for (String n : a.notes()) {
+                System.out.println("    - " + n);
+            }
+        }
+    }
+
+    /** Runs every line of samples/questions.txt, each in its own new conversation, and prints a pass or fail. */
+    private static void runChecks(Path dir, Embedder embedder, VectorStore store, ConversationStore history,
+                                  ChatClient.Builder chatBuilder, Settings settings) throws Exception {
+        List<Checks.Question> questions = Checks.parse(java.nio.file.Files.readString(dir.resolve("questions.txt")));
+        AnswerFlow flow = flow(embedder, store, history, chatBuilder, dir, settings);
+        String run = "check-" + System.currentTimeMillis();
+        int passed = 0;
+        int n = 1;
+        for (Checks.Question q : questions) {
+            AnswerFlow.Answer a = flow.ask(q.tenant(), run + "-" + n, q.text());
+            boolean ok = Checks.passed(q, a);
+            passed += ok ? 1 : 0;
+            String got = a.cited().isEmpty() ? a.status().toString()
+                    : a.status() + " from " + a.cited().stream().map(s -> s.hit().chunk().source()).distinct().toList();
+            System.out.printf("  %-4s %-7s %s%n        expected %s, got %s%n", ok ? "PASS" : "FAIL", q.tenant(), q.text(),
+                    q.expectsNotFound() ? "notfound" : "answer from " + q.expectedFiles(), got);
+            n++;
+        }
+        System.out.println(passed + " of " + questions.size() + " checks passed.");
+    }
+
+    private static void printHits(List<Hit> hits) {
+        if (hits.isEmpty()) {
+            System.out.println("  (nothing found)");
+        }
+        int i = 1;
+        for (Hit h : hits) {
+            System.out.printf("  %d. %s#%d  [%s]  %s  (score %.3f)%n", i++, h.chunk().source(), h.chunk().index(),
+                    h.chunk().product(), h.chunk().title(), h.score());
+        }
+    }
+}
