@@ -88,4 +88,4 @@ A cloud model receives your (masked) log. Check that your organisation allows th
 
 ## Draft status
 
-Version `ch01-v0.1`. The Gradle wrapper files are added when the repo is first built (`gradle wrapper`), and versions are pinned at the version freeze.
+Version `ch01-v0.1`. Versions are pinned at the version freeze.

@@ -62,11 +62,7 @@ docker compose up -d postgres
 
 ## Steps
 
-0. **Create the Gradle wrapper (once per folder).**
-
-   ```bash
-   cd final && gradle wrapper && cd ../start && gradle wrapper && cd ../final
-   ```
+0. **Nothing to install for Gradle.** The folders already hold the Gradle wrapper, so you run `./gradlew`. It downloads Gradle itself the first time.
 
 1. **Go to the final project.**
 
@@ -190,7 +186,7 @@ docker compose up -d postgres
 | Scores look strange or all similar | Check that the same model made the documents and the question. After changing the model, run `init` and `index` again. |
 | `404: 404` from `NotFoundException` when it embeds or chats | The model address must end in `/v1`: `http://localhost:11434/v1`. Check `env | grep ENDPOINT` for an old value. Also check that the models are pulled: `ollama list`. |
 | `Connection refused` on `localhost:11434` | Ollama is not running. Start the Ollama app, or run `ollama serve`. |
-| `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
+| `./gradlew: No such file` or `Permission denied` | Run it from inside the `final` or `start` folder. For `Permission denied`, run `chmod +x gradlew` once. |
 | `../samples` not found | Run from the `final` folder, or set `SEARCH_SAMPLES` to the full path of `samples`. |
 | `Failed to obtain JDBC Connection` | PostgreSQL is not running or the login differs. Run `docker compose up -d postgres` in `ch02-workbench`, and check `SEARCH_DB_URL`, `SEARCH_DB_USER`, `SEARCH_DB_PASSWORD`. |
 

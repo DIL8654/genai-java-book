@@ -55,11 +55,7 @@ ollama list           # shows gemma3:4b and llama3.2:3b
 
 ## Steps
 
-0. **Create the Gradle wrapper (once per folder).**
-
-   ```bash
-   cd final && gradle wrapper && cd ../start && gradle wrapper && cd ../final
-   ```
+0. **Nothing to install for Gradle.** The folders already hold the Gradle wrapper, so you run `./gradlew`. It downloads Gradle itself the first time.
 
 1. **Go to the final project.**
 
@@ -141,7 +137,7 @@ ollama list           # shows gemma3:4b and llama3.2:3b
 | The tool log is empty although the draft mentions a plan | The model answered from memory and made it up. Try again, or use a larger tool model. This is a real failure mode, so write it down. |
 | `TriageFailedException` / `TriageFailed` | The model gave an invalid answer twice. Run again. A bigger model helps. The message lists what was wrong. |
 | First answer takes a long time | The model is loading into memory. Wait once. |
-| `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
+| `./gradlew: No such file` or `Permission denied` | Run it from inside the `final` or `start` folder. For `Permission denied`, run `chmod +x gradlew` once. |
 
 ## Draft status
 

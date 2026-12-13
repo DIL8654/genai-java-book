@@ -55,11 +55,7 @@ ollama list           # shows gemma3:4b
 
 ## Steps
 
-0. **Create the Gradle wrapper (once per folder).**
-
-   ```bash
-   cd final && gradle wrapper && cd ../start && gradle wrapper && cd ../final
-   ```
+0. **Nothing to install for Gradle.** The folders already hold the Gradle wrapper, so you run `./gradlew`. It downloads Gradle itself the first time.
 
 1. **Go to the final project.**
 
@@ -174,7 +170,7 @@ ollama list           # shows gemma3:4b
 | `Connection refused` on `localhost:11434` | Ollama is not running. Start the Ollama app, or run `ollama serve`. Only `chat` needs it. |
 | `model 'gemma3:4b' not found` | Run `ollama pull gemma3:4b`. |
 | The summary never appears | The history is still shorter than `CONTEXT_HISTORY_TOKENS` (250). Ask more questions, or lower it, for example `CONTEXT_HISTORY_TOKENS=120`. |
-| `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
+| `./gradlew: No such file` or `Permission denied` | Run it from inside the `final` or `start` folder. For `Permission denied`, run `chmod +x gradlew` once. |
 | `../samples` not found | Run from the `final` folder, or set `CONTEXT_SAMPLES` to the full path of the `samples` folder. |
 
 ## Settings

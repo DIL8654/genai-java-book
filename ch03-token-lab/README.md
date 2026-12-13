@@ -50,11 +50,7 @@ If Ollama is not running, start the Ollama app, or run `ollama serve` in a secon
 
 ## Steps
 
-0. **Create the Gradle wrapper (once per folder).** The wrapper is the `./gradlew` script that pins the Gradle version for everyone.
-
-   ```bash
-   cd final && gradle wrapper && cd ../start && gradle wrapper && cd ..
-   ```
+0. **Nothing to install for Gradle.** The folders already hold the Gradle wrapper, so you run `./gradlew`. It downloads Gradle itself the first time.
 
 1. **Count tokens (no model needed).**
 
@@ -114,7 +110,7 @@ If Ollama is not running, start the Ollama app, or run `ollama serve` in a secon
 | `similar` fails but `tokens` works | `tokens` needs no model. Check that Ollama is running and the embedding model is pulled. |
 | `usage` shows a big gap | Expected. Ollama adds hidden chat-template tokens, and gemma splits text differently from the OpenAI-style tokenizer used here. |
 | First call is slow | The model loads into memory on first use. Later calls are faster. |
-| `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
+| `./gradlew: No such file` or `Permission denied` | Run it from inside the `final` or `start` folder. For `Permission denied`, run `chmod +x gradlew` once. |
 | Gradle says it needs a Java 25 toolchain | Install JDK 25 and make sure `java -version` shows 25. |
 
 ## Use a different model (optional)

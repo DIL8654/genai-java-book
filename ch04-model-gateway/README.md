@@ -58,11 +58,7 @@ Cloud calls cost money and send your text to another company. Everything in this
 
 ## Steps
 
-0. **Create the Gradle wrapper (once per folder).**
-
-   ```bash
-   cd final && gradle wrapper && cd ../start && gradle wrapper && cd ../final
-   ```
+0. **Nothing to install for Gradle.** The folders already hold the Gradle wrapper, so you run `./gradlew`. It downloads Gradle itself the first time.
 
 1. **Ask a question.**
 
@@ -130,7 +126,7 @@ Cloud calls cost money and send your text to another company. Everything in this
 | `no model yet` / `No model is set` | A provider still has the placeholder `<set a current model name>`. Set a real model name from the provider's documentation. |
 | `needs an API key` | Export the key variable named in the message, in the same terminal. |
 | `401` or `404` from a cloud provider | Wrong key or model name. The gateway does not retry these, on purpose. |
-| `./gradlew: No such file` | Run `gradle wrapper` in that folder first (step 0). |
+| `./gradlew: No such file` or `Permission denied` | Run it from inside the `final` or `start` folder. For `Permission denied`, run `chmod +x gradlew` once. |
 | `chat` does not wait for your typing | Use `--console=plain`, as in step 3. |
 
 ## Draft status
