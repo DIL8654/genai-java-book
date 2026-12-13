@@ -1,0 +1,24 @@
+# A build-server file for GitHub Actions. Copy it to .github/workflows/ci.yml in YOUR repository and change the folder names.
+# It runs the tests and the release gate with no model and no database. NOT tried by the author.
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test-and-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Tests (no model, no database)
+        working-directory: ch19-ship-desk/final
+        run: ./gradlew --no-daemon test
+      - name: Release gate on the stored evaluation reports
+        working-directory: ch19-ship-desk/final
+        # The reports are made by `eval` on a machine that has the model, then stored. A no-go fails this step.
+        run: ./gradlew --no-daemon bootRun --args="release-check ../samples/release/baseline.json ../samples/release/candidate-good.json"
