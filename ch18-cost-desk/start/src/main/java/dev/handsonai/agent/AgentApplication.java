@@ -256,7 +256,7 @@ public class AgentApplication {
         Chat small = new RetryingChat(new TracedChat(new BudgetedChat(new SpringAiChat(chatBuilder.build()), budget), tracer), retry);
         Chat inner = small;
         if (cost.cascade()) {
-            ChatClient largeClient = chatBuilder.clone().defaultOptions(ChatOptions.builder().model(cost.largeModel()).build()).build();
+            ChatClient largeClient = chatBuilder.clone().defaultOptions(ChatOptions.builder().model(cost.largeModel())).build();
             Chat large = new RetryingChat(new TracedChat(new BudgetedChat(new SpringAiChat(largeClient), budget), tracer), retry);
             inner = new CascadeChat(small, large, tracer);
         }
